@@ -1,0 +1,6 @@
+/out/
+/check
+/check.exe
+*.pdb
+__pycache__/
+.zig-cache/
