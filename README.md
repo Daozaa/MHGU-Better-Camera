@@ -1,0 +1,65 @@
+# 狩猎镜头 · MHGU Hunt Camera
+
+**MHGU Recomp 0.22.3 for Windows · Forge 2.0.0 · GU 1.4.0**  
+A camera mod for Hunter Arts, Valor and Adept evades, centered Great Sword charges and melee hit feedback. Normal movement uses the original camera. No changes to attacks, damage, hitstop or animation speed.
+
+[下载安装包 / Download](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.zip) · [完整实机演示 / Watch demo](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.mp4) · [版本记录 / Releases](https://github.com/Daozaa/MHGU-Hunt-Camera/releases)
+
+[![狩技、勇气回避、武士道与大剑实机画面](https://raw.githubusercontent.com/Daozaa/MHGU-Hunt-Camera/v1.5.0/media/preview.jpg)](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.mp4)
+
+## 安装
+
+1. 关闭游戏，下载上方安装包。解压后将 `MHGU_Hunt_Camera` 文件夹放进游戏的 `mods` 目录。
+2. 确认插件位于 `mods/MHGU_Hunt_Camera/romfs/nativeNX/plugins/hunt_camera.nro`。
+3. 启动游戏后打开 **Insert → Plugin UI → 狩猎镜头 MHGU Hunt Camera**。设置即时生效，点「保存设置」后下次启动沿用。游戏日志中应有 `[HuntCamera] v1.5.0 ready=1 ground=1`。命中反馈需要 `contact=1`。
+
+**从动态猎人升级**　把旧的 `MHGU_Kinetic_Hunter` 文件夹移出 mods，避免双重加载。要保留自定义设置，可将旧目录下的 `romfs/nativeNX/kinetic/settings.bin` 复制到新版的 `romfs/nativeNX/hunt_camera/settings.bin`，启动后再点保存。1.4 的通用参数和开关会保留，已移除的太刀 GP 和怪物倒地不会恢复。卸载时退出游戏并将新版目录移出 mods。
+
+**English installation**　Exit the game, extract the release ZIP into `mods`, and open **Insert → Plugin UI → MHGU Hunt Camera**. Remove the old `MHGU_Kinetic_Hunter` directory when upgrading. The in-game controls are labeled in Chinese. Click **保存设置** to save.
+
+## 战斗镜头
+
+| 功能 | 触发与画面 |
+| --- | --- |
+| 狩技特写 | 广角过肩视角斜向前方。绝对闪避和临战会给翻身动作留出空间。 |
+| 勇气 Y 回避 | 仅在游戏确认回避成功后推近，随后随撤身回拉。按住 Y 准备与普通收刀不触发。 |
+| 武士道回避 | 完美回避时短暂推近，保留翻身和移动方向的空间。 |
+| 大剑居中蓄力 | 沿原镜头方向逐段推近，猎人居中，保持水平。斩击命中后回拉，挥空也会恢复。 |
+| 三蓄与挥剑轻震 | 首次达到第三段时轻震，释放后约 0.425 秒随挥剑再震一次。可以单独关闭，和居中推近开关互相独立。 |
+| 近战命中反馈 | 本机直接命中同区大型怪物并确认掉血时，画面短震、视野轻微收紧。幅度随掉血量变化，连续命中限制重复震动。挥空和远程瞄准不触发命中震动。 |
+| 自动选边 | 过肩特写以起手时画面内最近的大型怪物为参照。怪物在左，猎人靠右，反之亦然。没有目标或目标居中时默认靠右。单次特写固定一侧，仍可用右摇杆。 |
+| 遮挡与地面保护 | 怪物接近视线时适当抬高后撤。检查机位和视线中段的地面，俯仰极端、过于贴墙或地面数据不可靠时减弱或跳过特写。 |
+
+走跑、村庄、普通翻滚及猎人被击飞沿用原版。任务完成后的可操作倒计时仍可使用狩技特写。插件只调整渲染镜头，保留原版人物动作、卡肉、伤害、判定和游戏速度。太刀反击或击倒怪物时若产生符合条件的近战命中，仍有普通命中反馈。
+
+## 设置与预设
+
+切换预设会重新开启各项效果。容易晕镜头可选「舒适」。将震动强度调为 0 可保留特写并关掉震动与命中时的视野收紧。
+
+| 参数 | 舒适 | 均衡（默认） | 电影 |
+| --- | ---: | ---: | ---: |
+| 镜头震动强度 | 40% | 100% | 120% |
+| 武士道与大剑推近强度 | 65% | 100% | 115% |
+| 过肩构图右侧基准 | 63% | 68% | 71% |
+| 勇气回避推近 | 46% | 59% | 64% |
+| 特写斜视角度 | 10° | 15° | 19° |
+| 狩技推近 | 53% | 67% | 71% |
+| 狩技镜头时长 | 80% | 100% | 115% |
+| 特写广角参考增量 | 9° | 15° | 20° |
+| 特写侧倾 | 0° | 1.4° | 2.1° |
+
+## 兼容性与限制
+
+仅在上述 Windows 版本和离线环境中测试。其他修改相同镜头接口的插件可能冲突。遮挡保护按大型怪物躯干位置估算，无法覆盖所有尾巴、武器和地形。大剑挥剑轻震按公会蓄力斩校准，其他流派的时点可能有差异。普通命中反馈只跟踪存活的大型怪物，小怪和击杀一击不在覆盖范围。实机演示使用隔离存档，部分站位与招式由测试工具安排。
+
+## 从源码构建 / Build
+
+使用 Python 3.12 和 Zig 0.15.2，在源码根目录执行以下命令。安装包和对应源码包会生成在 `out`。
+
+```powershell
+python -X utf8 package.py --zig zig --out out
+zig cc test.c -O2 -Wall -Wextra -Werror -o check.exe
+./check.exe
+```
+
+源码已含狩技入口表，构建无需游戏文件或外部数据库。可选的 `atlas.py` 从本地 `hunter_art_action_entries` 表重新生成 `arts.h`。构建器和链接脚本沿用 MHGU Anime Toon 的 GPL 版本。插件及源码以 GPL-3.0-only 提供，详见 LICENSE。演示中的游戏画面权利归原权利人所有。本项目为非官方玩家 MOD。
