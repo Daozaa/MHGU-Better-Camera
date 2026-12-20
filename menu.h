@@ -81,7 +81,7 @@ static void feature(const char *label,int bit){
     }
 }
 void forge_onImGuiRender(void){
-    if(!igCollapsingHeader_TreeNodeFlags("更好的镜头   MHGU Better Camera 1.5##BetterCamera",0)) return;
+    if(!igCollapsingHeader_TreeNodeFlags("更好的镜头   MHGU Better Camera 1.5.1##BetterCamera",0)) return;
     if(!ready){igTextUnformatted("未启用，请核对 GU 1.4.0、Recomp 0.22.3 和镜头插件冲突。",0);return;}
     toggle("启用更好的镜头",&cfg.enabled);
     igSameLine(0,18); feature("遮挡保护",CLEARANCE_ON);

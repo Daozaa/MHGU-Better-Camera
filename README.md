@@ -1,9 +1,11 @@
 # 更好的镜头 · MHGU Better Camera
 
+**v1.5.1** 修复移动拔刀蓄力和部分派生蓄力漏触发的问题。短按及未进入蓄力的拔刀不推镜。
+
 **MHGU Recomp 0.22.3 for Windows · Forge 2.0.0 · GU 1.4.0**  
 A camera mod for Hunter Arts, Valor and Adept evades, centered Great Sword charges and melee hit feedback. Normal movement uses the original camera. No changes to attacks, damage, hitstop or animation speed.
 
-[下载安装包 / Download](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.zip) · [完整实机演示 / Watch demo](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.mp4) · [版本记录 / Releases](https://github.com/Daozaa/MHGU-Better-Camera/releases)
+[下载安装包 / Download v1.5.1](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.1/MHGU_Better_Camera_v1.5.1.zip) · [完整实机演示 / Watch demo](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.mp4) · [版本记录 / Releases](https://github.com/Daozaa/MHGU-Better-Camera/releases)
 
 [![狩技、勇气回避、武士道与大剑实机画面](https://raw.githubusercontent.com/Daozaa/MHGU-Better-Camera/v1.5.0/media/preview.jpg)](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.mp4)
 
@@ -11,7 +13,7 @@ A camera mod for Hunter Arts, Valor and Adept evades, centered Great Sword charg
 
 1. 关闭游戏，下载上方安装包。解压后将 `MHGU_Better_Camera` 文件夹放进游戏的 `mods` 目录。
 2. 确认插件位于 `mods/MHGU_Better_Camera/romfs/nativeNX/plugins/better_camera.nro`。
-3. 启动游戏后打开 **Insert → Plugin UI → 更好的镜头 MHGU Better Camera**。设置即时生效，点「保存设置」后下次启动沿用。游戏日志中应有 `[BetterCamera] v1.5.0 ready=1 ground=1`。命中反馈需要 `contact=1`。
+3. 启动游戏后打开 **Insert → Plugin UI → 更好的镜头 MHGU Better Camera**。设置即时生效，点「保存设置」后下次启动沿用。游戏日志中应有 `[BetterCamera] v1.5.1 ready=1 ground=1`。命中反馈需要 `contact=1`。
 
 **从动态猎人升级**　把旧的 `MHGU_Kinetic_Hunter` 文件夹移出 mods，避免双重加载。要保留自定义设置，可将旧目录下的 `romfs/nativeNX/kinetic/settings.bin` 复制到新版的 `romfs/nativeNX/better_camera/settings.bin`，启动后再点保存。1.4 的通用参数和开关会保留，已移除的太刀 GP 和怪物倒地不会恢复。卸载时退出游戏并将新版目录移出 mods。
 
@@ -24,7 +26,7 @@ A camera mod for Hunter Arts, Valor and Adept evades, centered Great Sword charg
 | 狩技特写 | 广角过肩视角斜向前方。绝对闪避和临战会给翻身动作留出空间。 |
 | 勇气 Y 回避 | 仅在游戏确认回避成功后推近，随后随撤身回拉。按住 Y 准备与普通收刀不触发。 |
 | 武士道回避 | 完美回避时短暂推近，保留翻身和移动方向的空间。 |
-| 大剑居中蓄力 | 沿原镜头方向逐段推近，猎人居中，保持水平。斩击命中后回拉，挥空也会恢复。 |
+| 大剑居中蓄力 | 收刀后移动拔刀、持刀及派生蓄力按实际计时逐段推近，猎人居中，保持水平。斩击命中后回拉，挥空也会恢复。 |
 | 三蓄与挥剑轻震 | 首次达到第三段时轻震，释放后约 0.425 秒随挥剑再震一次。可以单独关闭，和居中推近开关互相独立。 |
 | 近战命中反馈 | 本机直接命中同区大型怪物并确认掉血时，画面短震、视野轻微收紧。幅度随掉血量变化，连续命中限制重复震动。挥空和远程瞄准不触发命中震动。 |
 | 自动选边 | 过肩特写以起手时画面内最近的大型怪物为参照。怪物在左，猎人靠右，反之亦然。没有目标或目标居中时默认靠右。单次特写固定一侧，仍可用右摇杆。 |

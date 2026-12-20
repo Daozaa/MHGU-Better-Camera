@@ -244,7 +244,7 @@ static void impulses(int fps){
     Sample a=hunter();
     a.group=16;a.weapon=0;
     frames(&m,a,2,fps);
-    a.action=19;a.level=2;a.charge=100;
+    a.action=19;frames(&m,a,1,fps);a.level=2;a.charge=100;
     frames(&m,a,2,fps);assert(!m.pulse.kind);
     Settings cues=defaults;cues.features=GS_BEATS;
     Motion cue=m;
@@ -285,6 +285,45 @@ static void impulses(int fps){
     a.group=64;frames(&m,a,1,fps);native_only(&m);
     printf("%d fps: centered charge, cue order, refractory period, mute, recoil reset OK\n",fps);
 }
+static void charge_routes(int fps){
+    static const unsigned routes[][2]={
+        {19,27},{20,27},{21,27},{22,28},{24,29},{25,27},{26,27},{58,27},
+        {31,32},{45,32},{50,32},{77,95},{80,95},{49,93},{71,94},{101,94},
+        {59,60},{70,60},{70,61},{73,74},{75,87},{76,87},{84,87}
+    };
+    Motion m={0};
+    Sample a=hunter();
+    a.weapon=0;
+    frames(&m,a,2,fps);
+    for(unsigned i=0;i<sizeof routes/sizeof *routes;i++){
+        a.group=16;a.action=routes[i][0];
+        // Stale charge after a slash is common, even at full rank.
+        a.charge=145;a.level=3;
+        frames(&m,a,3,fps);native_only(&m);
+        a.level=0;a.charge=0;
+        frames(&m,a,3,fps);native_only(&m);
+        for(int j=1;j<=fps/2;j++){
+            a.charge=j*60.f/fps;
+            frames(&m,a,1,fps);
+            if(a.charge<9)native_only(&m);
+        }
+        Camera c=stock();
+        assert(m.event==CHARGE && !m.releasing && compose(&c,&m,&defaults));
+        assert(!c.eye.x && !c.up.x && c.eye.z<stock().eye.z);
+        a.level=3;a.charge=145;
+        frames(&m,a,1,fps);assert(m.pulse.kind==PEAK);
+        a.action=routes[i][1];
+        frames(&m,a,fps/2,fps);
+        assert(m.releasing && m.pulse.kind==SWING);
+    }
+    a.group=1;a.action=2;frames(&m,a,1,fps);native_only(&m);
+    a.group=2;a.action=1;frames(&m,a,1,fps);native_only(&m);
+    a.group=16;a.action=20;a.charge=0;a.level=0;
+    frames(&m,a,4,fps);a.action=27;frames(&m,a,fps/2,fps);native_only(&m);
+    a.action=78;a.charge=0;frames(&m,a,1,fps);
+    a.charge=100;frames(&m,a,2,fps);native_only(&m);
+    printf("%d fps: charge variants, stale timer, quick draw and chained reset OK\n",fps);
+}
 int main(void){
     Sample a=hunter();
     unsigned n=0;
@@ -305,6 +344,7 @@ int main(void){
         action(fps);
         specials(fps);
         impulses(fps);
+        charge_routes(fps);
         valor_and_framing(fps);
     }
 }

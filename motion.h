@@ -95,13 +95,23 @@ static bool adept_evade(Sample a){return a.group==1 && a.action>=171 && a.action
 static bool charging(Sample a){
     if(a.weapon!=0 || a.group!=16 || !(a.charge>=0 && a.charge<500)) return false;
     switch(a.action){
-        case 19: case 26: case 59: case 70: case 71: case 73: case 75: case 84:return true;
+        // GU 1.4 w00 charge handlers. Walking draw (20) and draw from
+        // the equip transition (26) have different startup animations.
+        case 19: case 20: case 21: case 22: case 24: case 25: case 26: case 58:
+        case 31: case 45: case 50: case 77: case 80:
+        case 49: case 71: case 101:
+        case 59: case 70:
+        case 73:
+        case 75: case 76: case 84:return true;
         default:return false;
     }
 }
 static bool release_slash(Sample a){
     return a.weapon==0 && a.group==16 &&
-        (a.action==27 || a.action==60 || a.action==74 || a.action==87 || a.action==94);
+        ((a.action>=27 && a.action<=29) || a.action==32 || a.action==79 ||
+         a.action==95 || a.action==102 || a.action==103 ||
+         a.action==60 || a.action==61 || a.action==74 ||
+         a.action==87 || a.action==93 || a.action==94);
 }
 static bool quest_playable(unsigned phase){return phase==2 || phase==3;}
 static bool permitted(const Settings *c,unsigned event){
@@ -197,12 +207,12 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
     bool track=permitted(cfg,m->event) || (m->event==CHARGE && gs_cues);
     if(!track || (m->event==VALOR && !dodge) ||
        (m->event==ADEPT && !adept) ||
-       (m->event==CHARGE && !charge && !release_slash(a))) cancel_shot(m);
+       (m->event==CHARGE && (charge ? m->releasing : !release_slash(a)))) cancel_shot(m);
     if(changed && dodge && cfg->valor) begin(m,a,VALOR);
     else if(adept && !adept_evade(old) && (cfg->features&ADEPT_ON)) begin(m,a,ADEPT);
     else if(changed && art && m->cool<=0) begin(m,a,ART);
     else if(charge && m->event!=CHARGE && ((cfg->features&CHARGE_ON) || gs_cues) &&
-            a.charge>=9 && a.charge>old.charge && charging(old)) begin(m,a,CHARGE);
+            a.charge>=9 && a.charge>old.charge && !changed && charging(old)) begin(m,a,CHARGE);
     feedback(m,a,cfg,dt);
     if(!m->event)return;
     if((dodge && m->event!=VALOR) || (adept && m->event!=ADEPT) ||

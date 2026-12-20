@@ -218,7 +218,7 @@ static U on_lens(U output,U c){
 }
 
 void forge_onLoad(Info *info){
-    info->major=1; info->minor=5; info->patch=0;
+    info->major=1; info->minor=5; info->patch=1;
     const char name[]="MHGU Better Camera";
     for(U i=0;i<sizeof name;i++) info->name[i]=name[i];
 }
@@ -241,6 +241,6 @@ void forge_onInit(void){
     if(match(CONTACT,0xe92d47f0,0xed2d8b04))
         forge_hook_create((void*)(base+CONTACT),on_contact,&contact);
     ready=view && lens;
-    LOG("v1.5.0 ready=%u ground=%u enabled=%u contact=%u framing=%d push=%d effects=%d kick=%d",
+    LOG("v1.5.1 ready=%u ground=%u enabled=%u contact=%u framing=%d push=%d effects=%d kick=%d",
         ready,ground_available,cfg.enabled,contact!=0,cfg.framing,cfg.push,cfg.features,cfg.kick);
 }

@@ -11,7 +11,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 here = Path(__file__).resolve().parent
 name = "MHGU_Better_Camera"
-version = "v1.5.0"
+version = "v1.5.1"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--zig', default='zig')
 parser.add_argument('--out', type=Path, default=here/'out')
