@@ -12,7 +12,7 @@ extern void igSameLine(float,float);
 extern void igTextUnformatted(const char *,const char *);
 typedef struct { U version; Settings fields; } Disk;
 static bool failed,dirty;
-#define CONFIG "app:/nativeNX/hunt_camera/settings.bin"
+#define CONFIG "app:/nativeNX/better_camera/settings.bin"
 #define MAGIC 0x36484b4b
 #define FEATURE_MASK (ADEPT_ON | CHARGE_ON | CLEARANCE_ON | HIT_ON | GS_BEATS)
 _Static_assert(sizeof(Disk)==56,"settings format");
@@ -81,9 +81,9 @@ static void feature(const char *label,int bit){
     }
 }
 void forge_onImGuiRender(void){
-    if(!igCollapsingHeader_TreeNodeFlags("狩猎镜头   MHGU Hunt Camera 1.5##HuntCamera",0)) return;
+    if(!igCollapsingHeader_TreeNodeFlags("更好的镜头   MHGU Better Camera 1.5##BetterCamera",0)) return;
     if(!ready){igTextUnformatted("未启用，请核对 GU 1.4.0、Recomp 0.22.3 和镜头插件冲突。",0);return;}
-    toggle("启用狩猎镜头",&cfg.enabled);
+    toggle("启用更好的镜头",&cfg.enabled);
     igSameLine(0,18); feature("遮挡保护",CLEARANCE_ON);
     if(!contact)igTextUnformatted("无法确认近战命中，请检查插件冲突。",0);
     if(!ground_available) igTextUnformatted("地面检测不可用，已停用特写。",0);
@@ -105,8 +105,8 @@ void forge_onImGuiRender(void){
     SL(duration,"狩技镜头时长",70,130,"%d%%");
     SL(wide,"特写广角",0,24,"+%d°");
     SL(roll,"特写侧倾",0,30,"%d × 0.1°");
-    if(button("保存设置##HuntCamera")) save_settings();
+    if(button("保存设置##BetterCamera")) save_settings();
     igSameLine(0,10);
-    igTextUnformatted(failed?"配置读写失败，请检查 hunt_camera/settings.bin":dirty?"改动已生效，尚未保存":"已载入设置",0);
+    igTextUnformatted(failed?"配置读写失败，请检查 better_camera/settings.bin":dirty?"改动已生效，尚未保存":"已载入设置",0);
 }
 #undef SL

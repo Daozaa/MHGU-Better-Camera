@@ -8,7 +8,7 @@ typedef U (*Func)(U,U);
 extern Hook forge_hook_create(void*,void*,void*);
 extern U forge_mem_getMainTextAddr(void);
 extern void forge_log_trace(const char*,...);
-#define LOG(s,...) forge_log_trace("[HuntCamera] " s, ##__VA_ARGS__)
+#define LOG(s,...) forge_log_trace("[BetterCamera] " s, ##__VA_ARGS__)
 #define W(x) (*(const U*)(x))
 #define H(x) (*(const uint16_t*)(x))
 #define B(x) (*(const uint8_t*)(x))
@@ -35,7 +35,7 @@ static U on_contact(U ctx,U record,U target,U damage,U source,U result){
     if(ready && cfg.enabled && state.valid && source && source==state.prev.actor)
         for(unsigned i=0;i<3;i++) if(target && target==targets[i].id){
             targets[i].hit=true;
-#ifdef HUNT_DIAG
+#ifdef BETTER_DIAG
             LOG("direct contact slot=%u hp=%u",i,targets[i].hp);
 #endif
         }
@@ -54,7 +54,7 @@ static void observe(Sample *a,float dt){
         if(loss){
             a->contact=true;
             if(loss>a->loss)a->loss=loss;
-#ifdef HUNT_DIAG
+#ifdef BETTER_DIAG
             LOG("impact slot=%u loss=%u",i,loss);
 #endif
         }
@@ -116,7 +116,7 @@ void forge_onUpdate(float dt){
         for(U i=0;i<3;i++)targets[i]=(Target){0};
     if(contact) observe(&a,dt/60.f);
     update(&state,a,&cfg,dt/60.f);
-#ifdef HUNT_DIAG
+#ifdef BETTER_DIAG
     static U t;
     if(state.pulse.kind && state.pulse.age==0)
         LOG("pulse=%u amplitude=%d loss=%u rank=%u group=%u:%u",state.pulse.kind,
@@ -156,7 +156,7 @@ static bool terrain(Camera *out){
         ok=floor_at(out->eye,&floor) && floor_at(half,&mid);
         lift=maxf(0,maxf(floor+64-out->eye.y,2*(mid+31-half.y)));
         if(lift>66) ok=false;
-#ifdef HUNT_DIAG
+#ifdef BETTER_DIAG
         if(serial%8==0) LOG("terrain ok=%u eye=%d floor=%d mid=%d lift=%d",ok,
             (int)out->eye.y,(int)floor,(int)mid,(int)lift);
 #endif
@@ -207,7 +207,7 @@ static U on_lens(U output,U c){
     if(!camera(c,&shot)) return lens(output,c);
     float fov=F(c+60);
     F(c+60)=shot.fov;
-#ifdef HUNT_DIAG
+#ifdef BETTER_DIAG
     static U tick;
     if((tick++%8)==0) LOG("lens fov=%d d=%d->%d", (int)shot.fov,
             (int)len(sub(V(c+64),V(c+96))),(int)len(sub(shot.eye,shot.aim)));
@@ -219,7 +219,7 @@ static U on_lens(U output,U c){
 
 void forge_onLoad(Info *info){
     info->major=1; info->minor=5; info->patch=0;
-    const char name[]="MHGU Hunt Camera";
+    const char name[]="MHGU Better Camera";
     for(U i=0;i<sizeof name;i++) info->name[i]=name[i];
 }
 static bool match(U addr,U a,U b){

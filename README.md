@@ -1,21 +1,21 @@
-# 狩猎镜头 · MHGU Hunt Camera
+# 更好的镜头 · MHGU Better Camera
 
 **MHGU Recomp 0.22.3 for Windows · Forge 2.0.0 · GU 1.4.0**  
 A camera mod for Hunter Arts, Valor and Adept evades, centered Great Sword charges and melee hit feedback. Normal movement uses the original camera. No changes to attacks, damage, hitstop or animation speed.
 
-[下载安装包 / Download](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.zip) · [完整实机演示 / Watch demo](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.mp4) · [版本记录 / Releases](https://github.com/Daozaa/MHGU-Hunt-Camera/releases)
+[下载安装包 / Download](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.zip) · [完整实机演示 / Watch demo](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.mp4) · [版本记录 / Releases](https://github.com/Daozaa/MHGU-Better-Camera/releases)
 
-[![狩技、勇气回避、武士道与大剑实机画面](https://raw.githubusercontent.com/Daozaa/MHGU-Hunt-Camera/v1.5.0/media/preview.jpg)](https://github.com/Daozaa/MHGU-Hunt-Camera/releases/download/v1.5.0/MHGU_Hunt_Camera_v1.5.0.mp4)
+[![狩技、勇气回避、武士道与大剑实机画面](https://raw.githubusercontent.com/Daozaa/MHGU-Better-Camera/v1.5.0/media/preview.jpg)](https://github.com/Daozaa/MHGU-Better-Camera/releases/download/v1.5.0/MHGU_Better_Camera_v1.5.0.mp4)
 
 ## 安装
 
-1. 关闭游戏，下载上方安装包。解压后将 `MHGU_Hunt_Camera` 文件夹放进游戏的 `mods` 目录。
-2. 确认插件位于 `mods/MHGU_Hunt_Camera/romfs/nativeNX/plugins/hunt_camera.nro`。
-3. 启动游戏后打开 **Insert → Plugin UI → 狩猎镜头 MHGU Hunt Camera**。设置即时生效，点「保存设置」后下次启动沿用。游戏日志中应有 `[HuntCamera] v1.5.0 ready=1 ground=1`。命中反馈需要 `contact=1`。
+1. 关闭游戏，下载上方安装包。解压后将 `MHGU_Better_Camera` 文件夹放进游戏的 `mods` 目录。
+2. 确认插件位于 `mods/MHGU_Better_Camera/romfs/nativeNX/plugins/better_camera.nro`。
+3. 启动游戏后打开 **Insert → Plugin UI → 更好的镜头 MHGU Better Camera**。设置即时生效，点「保存设置」后下次启动沿用。游戏日志中应有 `[BetterCamera] v1.5.0 ready=1 ground=1`。命中反馈需要 `contact=1`。
 
-**从动态猎人升级**　把旧的 `MHGU_Kinetic_Hunter` 文件夹移出 mods，避免双重加载。要保留自定义设置，可将旧目录下的 `romfs/nativeNX/kinetic/settings.bin` 复制到新版的 `romfs/nativeNX/hunt_camera/settings.bin`，启动后再点保存。1.4 的通用参数和开关会保留，已移除的太刀 GP 和怪物倒地不会恢复。卸载时退出游戏并将新版目录移出 mods。
+**从动态猎人升级**　把旧的 `MHGU_Kinetic_Hunter` 文件夹移出 mods，避免双重加载。要保留自定义设置，可将旧目录下的 `romfs/nativeNX/kinetic/settings.bin` 复制到新版的 `romfs/nativeNX/better_camera/settings.bin`，启动后再点保存。1.4 的通用参数和开关会保留，已移除的太刀 GP 和怪物倒地不会恢复。卸载时退出游戏并将新版目录移出 mods。
 
-**English installation**　Exit the game, extract the release ZIP into `mods`, and open **Insert → Plugin UI → MHGU Hunt Camera**. Remove the old `MHGU_Kinetic_Hunter` directory when upgrading. The in-game controls are labeled in Chinese. Click **保存设置** to save.
+**English installation**　Exit the game, extract the release ZIP into `mods`, and open **Insert → Plugin UI → MHGU Better Camera**. Remove the old `MHGU_Kinetic_Hunter` directory when upgrading. The in-game controls are labeled in Chinese. Click **保存设置** to save.
 
 ## 战斗镜头
 

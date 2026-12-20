@@ -10,7 +10,7 @@ import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 here = Path(__file__).resolve().parent
-name = "MHGU_Hunt_Camera"
+name = "MHGU_Better_Camera"
 version = "v1.5.0"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--zig', default='zig')
@@ -19,12 +19,12 @@ args = parser.parse_args()
 out = args.out.resolve()
 folder = out / name
 nx = folder/'romfs/nativeNX'
-plugin = nx/'plugins/hunt_camera.nro'
+plugin = nx/'plugins/better_camera.nro'
 subprocess.run([sys.executable, here/'build.py', '--zig', args.zig, here/'camera.c', plugin], check=True)
 raw = plugin.read_bytes()
 assert raw[16:20] == b'NRO0' and b'forge_onImGuiRender' in raw and b'frame %' not in raw
 values = re.search(r'const Settings defaults = \{([0-9,]+)\}', (here/'motion.h').read_text('utf8'))[1]
-config = nx/'hunt_camera/settings.bin'
+config = nx/'better_camera/settings.bin'
 config.parent.mkdir(exist_ok=True, parents=True)
 config.write_bytes(struct.pack('<I13i', 0x36484B4B, *map(int, values.split(','))))
 for file in ['README.md','LICENSE']:
