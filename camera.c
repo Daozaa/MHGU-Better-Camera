@@ -26,7 +26,7 @@ static Settings cfg;
 typedef U (*Contact)(U,U,U,U,U,U);
 static Contact contact;
 static Target targets[3];
-static U lastCover;
+static U lastCover,lastFrame;
 #include "menu.h"
 
 // Observe only the source and target identities. All arguments and the
@@ -85,7 +85,7 @@ static bool sample(Sample *a){
          len2(sub(hip,root))<340*340)) return false;
     *a=(Sample){p,B(p+AREA),B(eq+0x4d4),H(p+GROUP)&0x7fff,H(p+ACTION),root,hip,
                 mul(left,1/len(left)),false,B(p+0x114c)!=0,phase,
-                (W(p+0x2b70)>>16)&7,F(p+0x2b74),false,0};
+                false,0};
     return true;
 }
 // Use the original gameplay camera on the first render pass only. Never
@@ -94,10 +94,11 @@ static void choose_side(const Camera *cam){
     Framing *frame=&state.frame;
     Sample a=state.prev;
     for(U i=0;i<3;i++){
-        if(state.event==CHARGE)continue;
         U e=enemy_at(i,a);
-        if(e) consider_target(frame,cam,a.root,V(W(e+0x1428)+64));
+        if(e) consider_target(frame,cam,a.root,V(W(e+0x1428)+64),e);
     }
+    Vec ray=sub(cam->aim,cam->eye);
+    frame->initial_ray=mul(ray,1/len(ray));
     frame->locked=true;
     LOG("shot=%u weapon=%u action=%u:%u target=%u x=%d hunterLeft=%u",state.event,
         a.weapon,a.group,a.action,frame->score>0,(int)(1000*frame->screen_x),frame->left);
@@ -114,15 +115,14 @@ void forge_onUpdate(float dt){
     if(!state.valid || a.actor!=state.prev.actor || a.area!=state.prev.area ||
        a.phase!=state.prev.phase || dt>9)
         for(U i=0;i<3;i++)targets[i]=(Target){0};
-    if(contact) observe(&a,dt/60.f);
+    if(contact && (cfg.features&HIT_ON) && cfg.kick) observe(&a,dt/60.f);
+    else for(U i=0;i<3;i++)targets[i]=(Target){0};
     update(&state,a,&cfg,dt/60.f);
 #ifdef BETTER_DIAG
     static U t;
-    if(state.pulse.kind && state.pulse.age==0)
-        LOG("pulse=%u amplitude=%d loss=%u rank=%u group=%u:%u",state.pulse.kind,
-            (int)(1000*state.pulse.amount),a.loss,state.rank,a.group,a.action);
-    if(state.releasing && state.release_time<=state.step)
-        LOG("release shot=%u age=%d",state.event,(int)(1000*state.event_age));
+    if(pulse_on(&state,&cfg) && state.pulse.age==0)
+        LOG("impact amplitude=%d loss=%u group=%u:%u",
+            (int)(1000*state.pulse.amount),a.loss,a.group,a.action);
     if((t++%6)==0) LOG("frame %u dt=%d a=%u g=%u:%u hip=%d yaw=%d cover=%d power=%d phase=%u hp=%u",
         t,(int)(1000*dt),a.area,a.group,a.action,(int)(a.hip.y-a.root.y),
         (int)(a.left.x*100),(int)(1000*state.cover),(int)(100*state.intensity),
@@ -171,25 +171,54 @@ static bool camera(U c,Camera *out){
     if(!mgr || !ctrl || W(ctrl+48)>=4 || W(mgr+28+4*W(ctrl+48))!=state.prev.actor ||
        B(state.prev.actor+AREA)!=state.prev.area) return false;
     *out=(Camera){V(c+64),V(c+96),V(c+80),F(c+60),F(c+56)};
-    if(permitted(&cfg,state.event) && !state.frame.locked && len2(sub(out->aim,state.prev.root))<380*380 &&
-       out->aspect>1.15f && out->aspect<5 && out->fov>=30 && out->fov<=85)
-        choose_side(out);
+    if(permitted(&cfg,state.event) && lastFrame!=serial && usable_view(out,state.prev.root)){
+        lastFrame=serial;
+        Framing *frame=&state.frame;
+        if(!frame->locked)choose_side(out);
+        else {
+            Vec enemy={0};
+            bool found=false;
+            if(frame->target){
+                for(U i=0;i<3;i++){
+                    U e=enemy_at(i,state.prev);
+                    if(e!=frame->target)continue;
+                    enemy=V(W(e+0x1428)+64);
+                    found=true;
+                    break;
+                }
+            }
+            follow_shot(frame,out,enemy,found,state.step);
+#ifdef BETTER_DIAG
+            if(serial%5==0) LOG("guide=%d handoff=%d", (int)(1000*frame->tracking),(int)(1000*frame->handoff));
+#endif
+        }
+    }
     Camera stock=*out;
     if(!ground_available || !compose(out,&state,&cfg))return false;
     if(permitted(&cfg,state.event) && (cfg.features&CLEARANCE_ON)){
         if(lastCover!=serial){
             lastCover=serial;
-            float risk=0;
+            Vec enemies[3];
+            unsigned n=0;
             for(unsigned i=0;i<3;i++){
                 U e=enemy_at(i,state.prev);
-                if(!e)continue;
-                float r=obstruction(out,state.prev.hip,V(W(e+0x1428)+64));
-                if(r>risk)risk=r;
+                if(e)enemies[n++]=V(W(e+0x1428)+64);
             }
-            state.cover=mix(state.cover,risk,response(state.step,risk>state.cover?.043f:.16f));
+            plan_clearance(&state,out,&stock,enemies,n);
+#ifdef BETTER_DIAG
+            if(state.cover>.01f && serial%4==0)
+                LOG("clearance=%d orbit=%d",(int)(1000*state.cover),(int)(1000*state.bypass));
+#endif
         }
         float gain=clip(len(sub(out->eye,stock.eye))/110,0,1);
-        if(state.cover>.001f)widen(out,&stock,state.cover*gain);
+        float amount=state.cover*gain;
+        if(amount>.001f){
+            Camera original=*out;
+            widen(out,&stock,amount*(1-state.bypass));
+            orbit(out,state.frame.left,amount*state.bypass);
+            if(terrain(out))return true;
+            *out=original;
+        }
     }
     return terrain(out);
 }
@@ -218,7 +247,7 @@ static U on_lens(U output,U c){
 }
 
 void forge_onLoad(Info *info){
-    info->major=1; info->minor=5; info->patch=1;
+    info->major=1; info->minor=6; info->patch=0;
     const char name[]="MHGU Better Camera";
     for(U i=0;i<sizeof name;i++) info->name[i]=name[i];
 }
@@ -241,6 +270,6 @@ void forge_onInit(void){
     if(match(CONTACT,0xe92d47f0,0xed2d8b04))
         forge_hook_create((void*)(base+CONTACT),on_contact,&contact);
     ready=view && lens;
-    LOG("v1.5.1 ready=%u ground=%u enabled=%u contact=%u framing=%d push=%d effects=%d kick=%d",
+    LOG("v1.6.0 ready=%u ground=%u enabled=%u contact=%u framing=%d push=%d effects=%d kick=%d",
         ready,ground_available,cfg.enabled,contact!=0,cfg.framing,cfg.push,cfg.features,cfg.kick);
 }

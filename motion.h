@@ -10,22 +10,19 @@ typedef struct { Vec eye,aim,up; float fov,aspect; } Camera;
 typedef struct {
     int enabled, features, push, wide, framing, angle, roll, valor_push, duration, arts, valor, strength, kick;
 } Settings;
-static const Settings defaults = {1,118,67,15,68,15,14,59,100,1,1,100,100};
+static const Settings defaults = {1,50,67,15,68,15,14,59,100,1,1,100,100};
 typedef struct {
     uint32_t actor,area,weapon,group,action;
     Vec root,hip,left;
     bool town,drawn;
-    unsigned phase,level;
-    float charge;
+    unsigned phase;
     bool contact;
     unsigned loss;
 } Sample;
-enum { NONE, ART, VALOR, ADEPT, CHARGE };
-enum { ADEPT_ON=2, CHARGE_ON=4, CLEARANCE_ON=16, HIT_ON=32, GS_BEATS=64 };
-enum { QUIET, PEAK, SWING, STRIKE };
+enum { NONE, ART, VALOR, ADEPT };
+enum { ADEPT_ON=2, CLEARANCE_ON=16, HIT_ON=32 };
 typedef struct {
     float age, duration, amount, cooldown;
-    unsigned kind;
 } Pulse;
 typedef struct {
     uint32_t id,hp;
@@ -33,18 +30,18 @@ typedef struct {
     bool hit;
 } Target;
 typedef struct {
-    Vec opponent;
-    float score, screen_x;
+    Vec initial_ray, enemy;
+    uint32_t target;
+    float score, screen_x, tracking, turn, handoff;
     bool left, locked;
 } Framing;
 typedef struct {
     Sample prev;
-    Vec facing;
+    Vec facing, hip_offset;
     Framing frame;
-    float event_age, intensity, hold, cool, initial, release_time, cover, step;
+    float event_age, intensity, hold, cool, cover, bypass, step;
     unsigned event;
-    bool valid,releasing;
-    unsigned rank;
+    bool valid, evade_art;
     Pulse pulse;
 } Motion;
 static inline float minf(float a,float b){return a<b?a:b;}
@@ -92,34 +89,12 @@ static uint32_t monitor(Target *t,uint32_t id,uint32_t hp,float dt){
 }
 static bool valor_evade(Sample a){return a.group==1 && a.action==278;}
 static bool adept_evade(Sample a){return a.group==1 && a.action>=171 && a.action<=173;}
-static bool charging(Sample a){
-    if(a.weapon!=0 || a.group!=16 || !(a.charge>=0 && a.charge<500)) return false;
-    switch(a.action){
-        // GU 1.4 w00 charge handlers. Walking draw (20) and draw from
-        // the equip transition (26) have different startup animations.
-        case 19: case 20: case 21: case 22: case 24: case 25: case 26: case 58:
-        case 31: case 45: case 50: case 77: case 80:
-        case 49: case 71: case 101:
-        case 59: case 70:
-        case 73:
-        case 75: case 76: case 84:return true;
-        default:return false;
-    }
-}
-static bool release_slash(Sample a){
-    return a.weapon==0 && a.group==16 &&
-        ((a.action>=27 && a.action<=29) || a.action==32 || a.action==79 ||
-         a.action==95 || a.action==102 || a.action==103 ||
-         a.action==60 || a.action==61 || a.action==74 ||
-         a.action==87 || a.action==93 || a.action==94);
-}
 static bool quest_playable(unsigned phase){return phase==2 || phase==3;}
 static bool permitted(const Settings *c,unsigned event){
     switch(event){
         case ART:return c->arts;
         case VALOR:return c->valor;
         case ADEPT:return c->features&ADEPT_ON;
-        case CHARGE:return c->features&CHARGE_ON;
         default:return false;
     }
 }
@@ -130,54 +105,34 @@ static bool blocked(Sample a){
 }
 static void cancel_shot(Motion *m){
     m->event=NONE;
-    m->intensity=m->event_age=m->initial=m->hold=m->cover=0;
-    m->releasing=false;
-    m->rank=0;
+    m->intensity=m->event_age=m->hold=m->cover=m->bypass=0;
 }
 static void begin(Motion *m,Sample a,unsigned event){
-    float prior=m->intensity;
     cancel_shot(m);
-    m->initial=event==ART?prior:0;
     m->event=event;
     m->facing=(Vec){-a.left.z,0,a.left.x};
+    m->hip_offset=bound(sub(a.hip,a.root),175);
     m->frame=(Framing){0};
-    m->hold=event==ART?.55f:event==VALOR?.30f:event==ADEPT?.21f:0;
+    m->evade_art=a.group==0x4000 && (a.action==1 || a.action==2);
+    m->hold=event==ART?.55f:event==VALOR?.30f:.21f;
     if(event==ART) m->cool=.85f;
 }
 static bool pulse_on(const Motion *m,const Settings *cfg){
-    unsigned kind=m->pulse.kind;
-    if(!kind || !cfg->kick) return false;
-    if(kind==PEAK || kind==SWING) return m->event==CHARGE && (cfg->features&GS_BEATS);
-    return cfg->features&HIT_ON;
-}
-static void beat(Motion *m,unsigned kind,float amount,float duration){
-    m->pulse=(Pulse){0,duration,amount,m->pulse.cooldown,kind};
-    if(kind==STRIKE) m->pulse.cooldown=.205f;
+    return m->pulse.age<m->pulse.duration && cfg->kick && (cfg->features&HIT_ON);
 }
 static void feedback(Motion *m,Sample a,const Settings *cfg,float dt){
     Pulse *p=&m->pulse;
     p->cooldown=maxf(0,p->cooldown-dt);
     p->age+=dt;
-    if(p->age>=p->duration || !pulse_on(m,cfg))p->kind=QUIET;
-    if(a.phase!=2 || ranged(a) || !cfg->kick || (a.group!=16 && a.group!=0x4000)){
-        p->kind=QUIET;return;
+    if(a.phase!=2 || ranged(a) || !cfg->kick || !(cfg->features&HIT_ON) ||
+       (a.group!=16 && a.group!=0x4000)){
+        p->duration=0;
+        return;
     }
-    // One peak and one short downswing cue, even if the charge rank cycles.
-    if(m->event==CHARGE){
-        if(charging(a) && a.level<=3 && a.level>m->rank){
-            m->rank=a.level;
-            if(m->rank==3 && (cfg->features&GS_BEATS))beat(m,PEAK,.37f,.123f);
-        }
-        if((cfg->features&GS_BEATS) && release_slash(a) && m->releasing &&
-           m->release_time<.425f && m->release_time+dt>=.425f && !a.contact)
-            beat(m,SWING,.30f+.075f*m->rank,.135f);
-    }
-    if(!(cfg->features&HIT_ON))return;
-    if(!a.contact || p->cooldown>0)return;
+    if(!a.contact || !a.loss || p->cooldown>0)return;
     float power=.36f+.54f*smooth(3,52,(float)a.loss);
     if(is_art(a))power=maxf(power,.76f);
-    if(m->event==CHARGE && release_slash(a))power=maxf(power,.69f+.13f*m->rank);
-    beat(m,STRIKE,power,.125f+.06f*power);
+    *p=(Pulse){0,.125f+.06f*power,power,.205f};
 }
 static void update(Motion *m,Sample a,const Settings *cfg,float dt){
     Sample old=m->prev;
@@ -187,11 +142,11 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
         *m=(Motion){.prev=a,.valid=true};
         return;
     }
+    m->step=dt>0?dt:0;
     if(!(dt>0)){
         if(blocked(a)){cancel_shot(m);m->pulse=(Pulse){0};}
         return;
     }
-    m->step=dt;
     m->prev=a;
     m->cool=maxf(0,m->cool-dt);
     if(blocked(a)){
@@ -202,17 +157,11 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
     bool changed=old.group!=a.group || old.action!=a.action;
     bool art=cfg->arts && is_art(a);
     bool dodge=valor_evade(a), adept=adept_evade(a);
-    bool charge=charging(a);
-    bool gs_cues=cfg->kick && (cfg->features&GS_BEATS);
-    bool track=permitted(cfg,m->event) || (m->event==CHARGE && gs_cues);
-    if(!track || (m->event==VALOR && !dodge) ||
-       (m->event==ADEPT && !adept) ||
-       (m->event==CHARGE && (charge ? m->releasing : !release_slash(a)))) cancel_shot(m);
+    if(!permitted(cfg,m->event) || (m->event==VALOR && !dodge) ||
+       (m->event==ADEPT && !adept)) cancel_shot(m);
     if(changed && dodge && cfg->valor) begin(m,a,VALOR);
     else if(adept && !adept_evade(old) && (cfg->features&ADEPT_ON)) begin(m,a,ADEPT);
-    else if(changed && art && m->cool<=0) begin(m,a,ART);
-    else if(charge && m->event!=CHARGE && ((cfg->features&CHARGE_ON) || gs_cues) &&
-            a.charge>=9 && a.charge>old.charge && !changed && charging(old)) begin(m,a,CHARGE);
+    else if(changed && art && m->cool<=0 && m->event!=ART) begin(m,a,ART);
     feedback(m,a,cfg,dt);
     if(!m->event)return;
     if((dodge && m->event!=VALOR) || (adept && m->event!=ADEPT) ||
@@ -220,32 +169,15 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
         cancel_shot(m);return;
     }
     m->event_age+=dt;
-    if(m->event==CHARGE){
-        // Sample the game's actual charge timer and rank, including Focus.
-        if(charge && !m->releasing){
-            float level=minf(a.level,3);
-            float target=.16f+.17f*level+.21f*smooth(9,140,a.charge);
-            m->intensity=mix(m->intensity,target,response(dt,.13f));
-            return;
-        }
-        if(!m->releasing){
-            m->releasing=true;
-            m->release_time=0;
-            m->initial=m->intensity;
-        }
-        // Let a confirmed hit shorten the release. A whiff still returns to stock.
-        if(a.contact && m->release_time<.68f) m->release_time=.68f;
-        m->release_time+=dt;
-        m->intensity=m->initial*(1-smooth(.68f,1.03f,m->release_time));
-        if(m->intensity<=0) cancel_shot(m);
-        return;
-    }
+    // Smooth only the animated offset, never the hunter's world position.
+    Vec offset=bound(sub(a.hip,a.root),175);
+    m->hip_offset=lerp(m->hip_offset,offset,response(dt,.053f));
     float t=maxf(0,m->event_age-(dodge?.05f:0));
     float duration=.01f*cfg->duration;
     if(art && m->event==ART) m->hold=minf(.91f*duration,maxf(m->hold,t+.04f));
     float fade=m->event==ART?.50f*duration:dodge?.41f:.39f;
-    float rise=m->event==ART?.195f:dodge?.12f:.105f;
-    m->intensity=mix(m->initial,1,smooth(0,rise,t))*(1-smooth(m->hold,m->hold+fade,t));
+    float rise=m->event==ART?.235f:dodge?.145f:.135f;
+    m->intensity=smooth(0,rise,t)*(1-smooth(m->hold,m->hold+fade,t));
     if(t>=m->hold+fade) cancel_shot(m);
 }
 static bool camera_active(const Motion *m,const Settings *cfg){
@@ -254,7 +186,7 @@ static bool camera_active(const Motion *m,const Settings *cfg){
 }
 static Vec horizontal_unit(Vec a){
     a.y=0;
-    return mul(a,1/len(a));
+    return mul(a,1/maxf(.0001f,len(a)));
 }
 static float half_tan(float fov){
     float t=fov*.008726646f, t2=t*t;
@@ -265,7 +197,7 @@ static Vec cross(Vec a,Vec b){
 }
 // Project one monster's torso proxy into the unmodified view. The candidate
 // must be inside both horizontal and vertical bounds. Prefer the nearest.
-static void consider_target(Framing *f,const Camera *cam,Vec root,Vec enemy){
+static void consider_target(Framing *f,const Camera *cam,Vec root,Vec enemy,uint32_t id){
     Vec ray=sub(cam->aim,cam->eye);
     float d=len(ray);
     if(f->locked || !(d>0 && cam->aspect>1.15f && cam->aspect<5 &&
@@ -289,48 +221,48 @@ static void consider_target(Framing *f,const Camera *cam,Vec root,Vec enemy){
     f->score=score;
     f->screen_x=x;
     f->left=x>0;
-    to.y=0;
-    f->opponent=len2(to)>85*85 ? horizontal_unit(to) : (Vec){0};
+    f->enemy=enemy;
+    f->target=id;
+    f->tracking=1;
+}
+// Only sample the original view. Once the player takes over, don't pull
+// the shot back in if they recenter during the same action.
+static void follow_shot(Framing *f,const Camera *cam,Vec enemy,bool visible,float dt){
+    Vec ray=sub(cam->aim,cam->eye);
+    float d=len(ray);
+    if(!(d>0 && dt>0))return;
+    float alignment=dot(mul(ray,1/d),f->initial_ray);
+    float turn=1-smooth(.90631f,.99619f,alignment); // 5 to 25 degrees
+    f->turn=maxf(f->turn,turn);
+    f->handoff=mix(f->handoff,f->turn,response(dt,.057f));
+    if(!f->target){
+        f->tracking*=1-response(dt,.110f);
+        return;
+    }
+    if(!visible || !(len2(sub(enemy,f->enemy))<650*650))f->target=0;
+    if(f->target){
+        Vec delta=mul(sub(enemy,f->enemy),response(dt,.078f));
+        f->enemy=add(f->enemy,bound(delta,1800*dt));
+    }
 }
 // Mirror the whole shot, including the shoulder, yaw and bank. Do not
 // change sides after the event starts, even if a monster crosses the screen.
 static bool framing(Camera *cam,const Motion *m,const Settings *cfg,float safe,float d,float pitch,Vec boom){
     if(!permitted(cfg,m->event))return false;
     Sample a=m->prev;
-    float w=m->intensity*safe;
+    float w=m->intensity*safe*(1-m->frame.handoff);
     if(!(w>.001f)) return false;
 
     bool dodge=m->event==VALOR || m->event==ADEPT;
-    bool charge=m->event==CHARGE;
-    float strength=charge || m->event==ADEPT?.01f*cfg->strength:1;
+    float strength=m->event==ADEPT?.01f*cfg->strength:1;
     w*=minf(1,strength);
     float sign=m->frame.left?-1.f:1.f;
     Vec fwd=horizontal_unit(mul(boom,-1));
     Vec right={-fwd.z,0,fwd.x};
-    // A straight dolly along the native heading keeps the charge centered.
-    if(charge){
-        float depth=d*(1-.33f*maxf(1,strength));
-        Vec aim=a.root;
-        aim.y+=115;
-        Vec eye=sub(aim,mul(fwd,depth));
-        eye.y+=depth*clip(.68f*pitch+.025f,.045f,.24f);
-        cam->eye=lerp(cam->eye,eye,w);
-        cam->aim=lerp(cam->aim,aim,w);
-        cam->fov+=w*minf(minf(3.f,cfg->wide),maxf(0,82-cam->fov));
-        return true;
-    }
     float arc=dodge?smooth(.14f,.55f,m->event_age):smooth(.16f,.88f,m->event_age);
     float heading=dot(m->facing,right)*smooth(.2f,.92f,dot(m->facing,fwd));
     float yaw=sign*.017453293f*cfg->angle*(1-.24f*arc)*(dodge?.80f:1.f)
                  +(dodge?0:.29f*heading);
-    // A single bearing captured on entry keeps a passing monster from dragging
-    // the camera during the shot. Respect a deliberate turn of the right stick.
-    if(dot(fwd,m->frame.opponent)>.55f){
-        float bias=clip(.62f*dot(right,m->frame.opponent),-.19f,.19f);
-        yaw+=bias*smooth(.55f,.87f,dot(fwd,m->frame.opponent));
-    }
-    Vec look=horizontal_unit(add(fwd,mul(right,yaw)));
-    Vec across={-look.z,0,look.x};
     float native=cam->fov;
     float extra=dodge?minf(cfg->wide,13):cfg->wide;
     float widest=native+extra+clip(50-native,-.55f*extra,.7f*extra);
@@ -339,18 +271,48 @@ static bool framing(Camera *cam,const Motion *m,const Settings *cfg,float safe,f
     if(m->event==ADEPT) depth=clip(d*(1-.41f*maxf(1,strength)),225,390);
     // Absolute Evasion and Readiness can turn the entire body upside down.
     // Leave room for the feet and the blade throughout that roll.
-    bool evade=a.group==0x4000 && (a.action==1 || a.action==2);
+    bool evade=m->evade_art;
     if(evade) depth*=1.18f;
     depth*=1.f+arc*(dodge?.19f:.115f);
     float side=.02f*(cfg->framing-50)*(dodge?.87f:1.f);
-    float offset=sign*minf(98,side*depth*half_tan(wide)*clip(cam->aspect,1.2f,2.25f));
-    Vec center=add(a.root,bound(sub(a.hip,a.root),175));
+    Vec center=add(a.root,m->hip_offset);
     center.y=clip(center.y+(evade?10:dodge?18:25),a.root.y+(evade?72:dodge?82:92),a.root.y+159);
+    float span=half_tan(wide)*clip(cam->aspect,1.15f,2.35f);
+    // Project the selected torso into the proposed shot. Give fast passes
+    // and close attacks more room, and lead back toward the visible edge.
+    if(m->frame.tracking>0){
+        Vec rel=sub(m->frame.enemy,center);
+        rel.y+=90;
+        float ahead=dot(rel,fwd), lateral=dot(rel,right);
+        float near=1-smooth(115,370,len(rel));
+        float guide=m->frame.tracking*(1-m->frame.handoff);
+        float scale=1/__builtin_sqrtf(1+yaw*yaw);
+        float z=maxf(80,depth+(ahead+lateral*yaw)*scale);
+        float x=((lateral-ahead*yaw)*scale+sign*minf(110,side*depth*span))/(span*z);
+        float edge=smooth(.43f,.94f,__builtin_fabsf(x));
+        float front=smooth(-45,170,ahead);
+        float room=guide*maxf(near,edge);
+        // Limit the orbit so the player keeps their own heading.
+        yaw+=guide*front*clip(x*edge*.46f,-.34f,.34f);
+        float padding=m->event==ADEPT?48:dodge?82:125;
+        depth=mix(depth,maxf(depth,minf(d*.83f,depth+padding)),.85f*room);
+        side*=1-.27f*room;
+        center.y+=guide*front*clip(rel.y*.25f,-10,32);
+    }
+    Vec look=horizontal_unit(add(fwd,mul(right,yaw)));
+    Vec across={-look.z,0,look.x};
+    float offset=sign*minf(110,side*depth*span);
     Vec aim=sub(center,mul(across,offset));
     Vec eye=sub(aim,mul(look,depth));
     eye.y=maxf(a.root.y+118,eye.y+depth*clip(pitch*.55f+.015f,.025f,.22f));
-    cam->eye=lerp(cam->eye,eye,w);
-    cam->aim=lerp(cam->aim,aim,w);
+    // Avoid widening the view past the original subject size on a
+    // shallow push, particularly when dodging right under the target.
+    wide=mix(native,wide,smooth(.05f,.34f,1-depth/d));
+    // Interpolate magnification instead of eye distance to spread the
+    // apparent zoom evenly through the ease, especially on deep pushes.
+    float blend=w*d/(depth+(d-depth)*w);
+    cam->eye=lerp(cam->eye,eye,blend);
+    cam->aim=lerp(cam->aim,aim,blend);
     float bank=sign*cfg->roll*.0017453293f*w*(1-.52f*arc);
     cam->up=add(cam->up,mul(across,bank));
     cam->fov=mix(native,wide,w);
@@ -358,17 +320,19 @@ static bool framing(Camera *cam,const Motion *m,const Settings *cfg,float safe,f
 }
 
 
+static bool usable_view(const Camera *cam,Vec root){
+    float d2=len2(sub(cam->eye,cam->aim));
+    return d2>260*260 && d2<930*930 && cam->aspect>1.15f && cam->aspect<5 &&
+           cam->fov>=30 && cam->fov<=85 && len2(sub(cam->aim,root))<380*380 &&
+           len2(cam->up)>.6f && len2(cam->up)<1.5f;
+}
 // One damped vertical impulse in screen space. No random drift, roll or
 // accumulated transform. Sample the same curve on every view/lens pass.
 static bool compose(Camera *cam,const Motion *m,const Settings *cfg){
-    if(!camera_active(m,cfg)) return false;
     Sample a=m->prev;
+    if(!camera_active(m,cfg) || !usable_view(cam,a.root))return false;
     Vec boom=sub(cam->eye,cam->aim);
     float d=len(boom);
-    Vec delta=sub(cam->aim,a.root);
-    if(!(d>260 && d<930 && cam->aspect>1.15f && cam->aspect<5 &&
-         cam->fov>=30 && cam->fov<=85 && len2(delta)<380*380 &&
-         len2(cam->up)>.6f && len2(cam->up)<1.5f)) return false;
     // Do not override either end of the pitch range or the game's collision pull-in.
     float pitch=boom.y/d;
     float safe=smooth(-.18f,.035f,pitch)*(1-smooth(.34f,.59f,pitch))*
@@ -382,9 +346,8 @@ static bool compose(Camera *cam,const Motion *m,const Settings *cfg){
                   +.49f*smooth(.52f,.78f,u)-.11f*smooth(.78f,1,u);
         float amp=p->amount*safe*cfg->kick*.01f;
         float span=len(sub(cam->aim,cam->eye))*half_tan(cam->fov);
-        cam->aim.y+=(p->kind==SWING?-1:1)*span*.046f*amp*wave;
-        if(p->kind==STRIKE)
-            cam->fov-=minf(maxf(0,cam->fov-30),amp*1.65f*smooth(0,.2f,u)*(1-smooth(.2f,.93f,u)));
+        cam->aim.y+=span*.046f*amp*wave;
+        cam->fov-=minf(maxf(0,cam->fov-30),amp*1.65f*smooth(0,.2f,u)*(1-smooth(.2f,.93f,u)));
         return true;
     }
     return active;
@@ -413,4 +376,35 @@ static void widen(Camera *shot,const Camera *stock,float amount){
     shot->aim=lerp(shot->aim,stock->aim,.28f*amount);
     shot->eye.y+=amount*42;
     shot->up=lerp(shot->up,stock->up,.5f*amount);
+}
+
+// Compare a retreat and a small orbit on the chosen shoulder. Check all
+// large monsters, so moving past one cannot hide the hunter behind another.
+static float sight_risk(const Camera *cam,Vec hip,const Vec *enemies,unsigned n){
+    float risk=0;
+    for(unsigned i=0;i<n;i++)risk=maxf(risk,obstruction(cam,hip,enemies[i]));
+    return risk;
+}
+static void orbit(Camera *shot,bool left,float amount){
+    Vec line=sub(shot->aim,shot->eye);
+    Vec right=horizontal_unit((Vec){-line.z,0,line.x});
+    float shift=(left?1.f:-1.f)*amount*minf(78,.24f*len(line));
+    shot->eye=add(shot->eye,mul(right,shift));
+    shot->eye.y+=amount*50;
+    shot->aim=add(shot->aim,mul(right,.12f*shift));
+}
+static void plan_clearance(Motion *m,const Camera *shot,const Camera *stock,const Vec *enemies,unsigned n){
+    Vec hip=m->prev.hip;
+    float risk=sight_risk(shot,hip,enemies,n);
+    float bypass=0;
+    if(risk>.05f){
+        Camera retreat=*shot,side=*shot;
+        widen(&retreat,stock,1);
+        orbit(&side,m->frame.left,1);
+        float straight=sight_risk(&retreat,hip,enemies,n);
+        float around=sight_risk(&side,hip,enemies,n);
+        bypass=smooth(.015f,.19f,minf(straight,risk)-around);
+    }
+    m->cover=mix(m->cover,risk,response(m->step,risk>m->cover?.043f:.16f));
+    m->bypass=mix(m->bypass,bypass,response(m->step,.081f));
 }

@@ -141,17 +141,17 @@ static void valor_and_framing(int fps){
             int side=i?1:-1;
             Framing *f=&shot.frame;
             *f=(Framing){0};
-            consider_target(f,&base,a.root,(Vec){side*1000,0,0});
-            consider_target(f,&base,a.root,(Vec){side*20,0,600});
-            consider_target(f,&base,a.root,(Vec){side*20,1200,-80});
+            consider_target(f,&base,a.root,(Vec){side*1000,0,0},7);
+            consider_target(f,&base,a.root,(Vec){side*20,0,600},7);
+            consider_target(f,&base,a.root,(Vec){side*20,1200,-80},7);
             assert(!f->score && !f->left);
             Camera fallback=base;
             assert(compose(&fallback,&shot,&defaults) && fallback.aim.x<0);
-            consider_target(f,&base,a.root,(Vec){-side*110,0,-820});
-            consider_target(f,&base,a.root,(Vec){side*165,0,-480});
+            consider_target(f,&base,a.root,(Vec){-side*110,0,-820},7);
+            consider_target(f,&base,a.root,(Vec){side*165,0,-480},7);
             assert(f->score>0 && f->left==i && side*f->screen_x>0);
             f->locked=true;
-            consider_target(f,&base,a.root,(Vec){-side*90,0,-90});
+            consider_target(f,&base,a.root,(Vec){-side*90,0,-90},7);
             assert(f->left==i);
             assert(compose(&cams[i],&shot,&defaults));
             assert(side*cams[i].aim.x>0 && side*cams[i].eye.x>0);
@@ -182,9 +182,9 @@ static void specials(int fps){
     for(int i=130;i<=133;i++){
         a.action=i;frames(&m,a,3,fps);native_only(&m);
         a.action=i%2?108:109;frames(&m,a,3,fps);native_only(&m);
-        assert(!m.event && !m.pulse.kind);
+        assert(!m.event && !pulse_on(&m,&defaults));
         a.contact=true;a.loss=31;frames(&m,a,1,fps);
-        assert(!m.event && m.pulse.kind==STRIKE && m.pulse.amount<.8f);
+        assert(!m.event && pulse_on(&m,&defaults) && m.pulse.amount<.8f);
         a.contact=false;frames(&m,a,fps,fps);native_only(&m);
     }
     for(int i=171;i<=173;i++){
@@ -194,30 +194,6 @@ static void specials(int fps){
         assert(!camera_active(&m,&off));
         frames(&m,a,fps,fps);native_only(&m);
     }
-    a.weapon=0;a.group=16;a.action=19;
-    frames(&m,a,fps,fps);native_only(&m);
-    float last=0;
-    for(int lv=1;lv<=3;lv++){
-        a.level=lv;a.charge=lv*48;
-        frames(&m,a,fps/2,fps);
-        assert(m.event==CHARGE && m.intensity>last);
-        assert(!camera_active(&m,&off));
-        Camera c=stock();
-        m.frame.left=lv%2==1;
-        m.frame.opponent=(Vec){.5f,0,-.86f};
-        assert(compose(&c,&m,&defaults) && !c.up.x && !c.up.z);
-        assert(!c.aim.x && !c.eye.x && c.eye.z<stock().eye.z);
-        last=m.intensity;
-    }
-    a.action=27;
-    Motion miss=m;
-    frames(&miss,a,fps*3/5,fps);
-    assert(miss.releasing && miss.intensity==last);
-    frames(&miss,a,fps/2,fps);native_only(&miss);
-    a.contact=true;frames(&m,a,1,fps);
-    assert(m.releasing && m.release_time>.68f);
-    a.contact=false;frames(&m,a,fps,fps);native_only(&m);
-    a.weapon=7;a.action=0;frames(&m,a,3,fps);
     Target mon={0};
     assert(!monitor(&mon,3,500,dt));
     assert(!monitor(&mon,3,490,dt));
@@ -234,9 +210,19 @@ static void specials(int fps){
     shot.eye.z=200;
     assert(obstruction(&shot,a.hip,(Vec){0,0,124})>.95f);
     assert(obstruction(&shot,a.hip,(Vec){0,0,-400})==0);
+    Vec blockers[]={{64,0,145}};
+    Motion cover={.prev=a,.step=dt};
+    cover.prev.hip=(Vec){0,102,0};
+    for(int i=0;i<fps;i++)plan_clearance(&cover,&shot,&c,blockers,1);
+    assert(cover.cover>.5f && cover.bypass>.2f);
+    Camera side=shot;
+    orbit(&side,false,1);
+    assert(sight_risk(&side,cover.prev.hip,blockers,1)<sight_risk(&shot,cover.prev.hip,blockers,1));
+    for(int i=0;i<fps;i++)plan_clearance(&cover,&shot,&c,blockers,0);
+    assert(cover.cover<.005f && cover.bypass<.005f);
     widen(&shot,&c,1);
     assert(shot.eye.z>200 && shot.eye.y>c.eye.y);
-    printf("%d fps: Adept, charge, hit attribution, clearance, retired actions OK\n",fps);
+    printf("%d fps: Adept, hit attribution, clearance, retired actions OK\n",fps);
 }
 static void impulses(int fps){
     float dt=1.f/fps;
@@ -244,30 +230,20 @@ static void impulses(int fps){
     Sample a=hunter();
     a.group=16;a.weapon=0;
     frames(&m,a,2,fps);
-    a.action=19;frames(&m,a,1,fps);a.level=2;a.charge=100;
-    frames(&m,a,2,fps);assert(!m.pulse.kind);
-    Settings cues=defaults;cues.features=GS_BEATS;
-    Motion cue=m;
-    a.level=3;a.charge=140;frames(&m,a,1,fps);
-    update(&cue,a,&cues,dt);
-    Camera single=stock();
-    assert(compose(&single,&cue,&cues) && single.aim.y>stock().aim.y);
-    assert(single.eye.z==stock().eye.z && single.fov==stock().fov);
-    assert(m.pulse.kind==PEAK && m.rank==3);
-    frames(&m,a,fps/4,fps);assert(!m.pulse.kind);
-    a.level=2;frames(&m,a,1,fps);a.level=3;frames(&m,a,1,fps);
-    assert(!m.pulse.kind);
-    a.action=27;frames(&m,a,fps/2,fps);
-    assert(m.pulse.kind==SWING);
-    a.contact=true;a.loss=39;
+    a.action=27;a.contact=true;a.loss=39;
     frames(&m,a,1,fps);
-    assert(m.pulse.kind==STRIKE && m.pulse.amount>1);
+    assert(!m.event && pulse_on(&m,&defaults));
+    float amount=m.pulse.amount;
+    a.loss=52;
+    frames(&m,a,1,fps);
+    assert(m.pulse.amount==amount && m.pulse.age>0);
+    a.contact=false;
     a.group=2;a.action=2;frames(&m,a,1,fps);native_only(&m);
-    assert(!m.pulse.kind);
+    assert(!pulse_on(&m,&defaults));
     a.contact=false;a.group=16;a.action=0;a.weapon=7;
     frames(&m,a,2,fps);native_only(&m);
     a.contact=true;a.loss=15;frames(&m,a,1,fps);
-    assert(!m.event && m.pulse.kind==STRIKE && m.pulse.amount<.6f);
+    assert(!m.event && pulse_on(&m,&defaults) && m.pulse.amount<.6f);
     Camera c=stock(),repeat=c;
     assert(compose(&c,&m,&defaults) && compose(&repeat,&m,&defaults));
     assert(!memcmp(&c,&repeat,sizeof c) && c.fov<50 && c.aim.y>stock().aim.y);
@@ -281,9 +257,9 @@ static void impulses(int fps){
         a.weapon=i;frames(&m,a,3,fps);native_only(&m);
     }
     a.weapon=7;a.phase=3;frames(&m,a,3,fps);native_only(&m);
-    a.phase=2;frames(&m,a,2,fps);assert(m.pulse.kind==STRIKE);
+    a.phase=2;frames(&m,a,2,fps);assert(pulse_on(&m,&defaults));
     a.group=64;frames(&m,a,1,fps);native_only(&m);
-    printf("%d fps: centered charge, cue order, refractory period, mute, recoil reset OK\n",fps);
+    printf("%d fps: confirmed impact, refractory period, mute, recoil reset OK\n",fps);
 }
 static void charge_routes(int fps){
     static const unsigned routes[][2]={
@@ -297,32 +273,66 @@ static void charge_routes(int fps){
     frames(&m,a,2,fps);
     for(unsigned i=0;i<sizeof routes/sizeof *routes;i++){
         a.group=16;a.action=routes[i][0];
-        // Stale charge after a slash is common, even at full rank.
-        a.charge=145;a.level=3;
-        frames(&m,a,3,fps);native_only(&m);
-        a.level=0;a.charge=0;
-        frames(&m,a,3,fps);native_only(&m);
-        for(int j=1;j<=fps/2;j++){
-            a.charge=j*60.f/fps;
-            frames(&m,a,1,fps);
-            if(a.charge<9)native_only(&m);
-        }
-        Camera c=stock();
-        assert(m.event==CHARGE && !m.releasing && compose(&c,&m,&defaults));
-        assert(!c.eye.x && !c.up.x && c.eye.z<stock().eye.z);
-        a.level=3;a.charge=145;
-        frames(&m,a,1,fps);assert(m.pulse.kind==PEAK);
+        frames(&m,a,3*fps,fps);native_only(&m);
         a.action=routes[i][1];
-        frames(&m,a,fps/2,fps);
-        assert(m.releasing && m.pulse.kind==SWING);
+        frames(&m,a,fps/2,fps);native_only(&m);
+        assert(!m.event && !pulse_on(&m,&defaults));
     }
-    a.group=1;a.action=2;frames(&m,a,1,fps);native_only(&m);
-    a.group=2;a.action=1;frames(&m,a,1,fps);native_only(&m);
-    a.group=16;a.action=20;a.charge=0;a.level=0;
-    frames(&m,a,4,fps);a.action=27;frames(&m,a,fps/2,fps);native_only(&m);
-    a.action=78;a.charge=0;frames(&m,a,1,fps);
-    a.charge=100;frames(&m,a,2,fps);native_only(&m);
-    printf("%d fps: charge variants, stale timer, quick draw and chained reset OK\n",fps);
+    a.action=51;
+    frames(&m,a,fps/3,fps);
+    assert(m.event==ART && camera_active(&m,&defaults));
+    printf("%d fps: all retired charge variants neutral, Great Sword arts OK\n",fps);
+}
+static void smart_camera(int fps){
+    Sample a=hunter();
+    Motion m={0};
+    float dt=1.f/fps;
+    frames(&m,a,2,fps);
+    a.action=51;a.group=16;
+    frames(&m,a,fps/3,fps);
+    Camera base=stock(),near=base,far=base;
+    Framing *f=&m.frame;
+    Vec monster={-50,0,-135};
+    consider_target(f,&base,a.root,monster,17);
+    f->locked=true;
+    f->initial_ray=mul(sub(base.aim,base.eye),1/len(sub(base.aim,base.eye)));
+    assert(f->target==17 && !f->left);
+    assert(compose(&near,&m,&defaults));
+    monster.z=-600;
+    for(int i=0;i<fps;i++)follow_shot(f,&base,monster,true,dt);
+    assert(f->enemy.z<-590 && f->handoff<.001f);
+    assert(compose(&far,&m,&defaults));
+    assert(len(sub(near.aim,near.eye))>len(sub(far.aim,far.eye))+75);
+    // Follow a crossing without swapping shoulder, or snapping to a second enemy.
+    monster.x=445;
+    float prior=f->enemy.x;
+    for(int i=0;i<fps/2;i++){
+        follow_shot(f,&base,monster,true,dt);
+        assert(f->enemy.x-prior<=1800*dt+.001f);
+        prior=f->enemy.x;
+    }
+    assert(prior>435 && !f->left);
+    consider_target(f,&base,a.root,(Vec){60,0,-200},22);
+    assert(f->target==17 && !f->left);
+    follow_shot(f,&base,monster,false,dt);
+    assert(!f->target);
+    for(int i=0;i<fps/2;i++)follow_shot(f,&base,monster,false,dt);
+    assert(f->tracking<.02f && !f->left);
+    Camera manual=base;
+    manual.eye.x=320;
+    follow_shot(f,&manual,monster,false,0);
+    assert(f->handoff==0);
+    for(int i=0;i<fps/2;i++)follow_shot(f,&manual,monster,false,dt);
+    assert(f->handoff>.999f);
+    for(int i=0;i<fps/2;i++)follow_shot(f,&base,monster,false,dt);
+    native_only(&m);
+    a.group=2;frames(&m,a,fps,fps);
+    a.group=16;frames(&m,a,fps/3,fps);
+    assert(!m.frame.handoff && m.event==ART);
+    a.root.x+=50;a.hip.x+=50;a.hip.y+=32;
+    frames(&m,a,1,fps);
+    assert(m.hip_offset.y>102 && m.hip_offset.y<120 && m.hip_offset.x==0);
+    printf("%d fps: near/far framing, target loss, turn handoff, relative anchor OK\n",fps);
 }
 int main(void){
     Sample a=hunter();
@@ -345,6 +355,7 @@ int main(void){
         specials(fps);
         impulses(fps);
         charge_routes(fps);
+        smart_camera(fps);
         valor_and_framing(fps);
     }
 }

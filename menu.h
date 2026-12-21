@@ -14,7 +14,7 @@ typedef struct { U version; Settings fields; } Disk;
 static bool failed,dirty;
 #define CONFIG "app:/nativeNX/better_camera/settings.bin"
 #define MAGIC 0x36484b4b
-#define FEATURE_MASK (ADEPT_ON | CHARGE_ON | CLEARANCE_ON | HIT_ON | GS_BEATS)
+#define FEATURE_MASK (ADEPT_ON | CLEARANCE_ON | HIT_ON)
 _Static_assert(sizeof(Disk)==56,"settings format");
 static bool valid(Settings s){
     return (U)s.enabled<=1 && (s.features & ~FEATURE_MASK)==0 && (U)s.kick<=130 && s.push>=42 && s.push<=71 &&
@@ -28,13 +28,16 @@ static void load_settings(void){
     failed=!f || igImFileRead(&d,52,1,f)!=1;
     if(!failed && (d.version==MAGIC || d.version==0x35484b4b))failed=igImFileRead(&d.fields.kick,4,1,f)!=1;
     if(f) igImFileClose(f);
+    // 1.5 saves use the same 56-byte layout. Ignore the two retired
+    // bits without altering the user's other switches or slider values.
+    if(!failed && d.version==MAGIC)d.fields.features&=~(4|64);
     if(!failed && d.version==0x35484b4b && (U)d.fields.features<=127){
         d.fields.features&=FEATURE_MASK;
         d.version=MAGIC;
         dirty=true;
     }
     if(!failed && d.version==0x34484b4b && (U)d.fields.features<=31){
-        d.fields.features=(d.fields.features&FEATURE_MASK)|HIT_ON|GS_BEATS;
+        d.fields.features=(d.fields.features&FEATURE_MASK)|HIT_ON;
         d.fields.kick=defaults.kick;
         d.version=MAGIC;
         dirty=true;
@@ -81,24 +84,25 @@ static void feature(const char *label,int bit){
     }
 }
 void forge_onImGuiRender(void){
-    if(!igCollapsingHeader_TreeNodeFlags("更好的镜头   MHGU Better Camera 1.5.1##BetterCamera",0)) return;
+    if(!igCollapsingHeader_TreeNodeFlags("更好的镜头   MHGU Better Camera 1.6.0##BetterCamera",0)) return;
     if(!ready){igTextUnformatted("未启用，请核对 GU 1.4.0、Recomp 0.22.3 和镜头插件冲突。",0);return;}
     toggle("启用更好的镜头",&cfg.enabled);
     igSameLine(0,18); feature("遮挡保护",CLEARANCE_ON);
     if(!contact)igTextUnformatted("无法确认近战命中，请检查插件冲突。",0);
     if(!ground_available) igTextUnformatted("地面检测不可用，已停用特写。",0);
-    if(button("舒适")){cfg=(Settings){1,118,53,9,63,10,0,46,80,1,1,65,40}; dirty=true;}
+    if(button("舒适")){cfg=(Settings){1,50,53,9,63,10,0,46,80,1,1,65,40}; dirty=true;}
     igSameLine(0,8);
     if(button("均衡")){cfg=defaults; dirty=true;}
     igSameLine(0,8);
-    if(button("电影")){cfg=(Settings){1,118,71,20,71,19,21,64,115,1,1,115,120}; dirty=true;}
-    feature("近战命中反馈",HIT_ON); igSameLine(0,18); feature("三蓄与挥剑轻震",GS_BEATS);
+    if(button("电影")){cfg=(Settings){1,50,71,20,71,19,21,64,115,1,1,115,120}; dirty=true;}
+    feature("近战命中反馈",HIT_ON);
     SL(kick,"镜头震动强度",0,130,"%d%%");
-    feature("武士道回避",ADEPT_ON); igSameLine(0,18); feature("大剑居中蓄力",CHARGE_ON);
-    SL(strength,"武士道与大剑推近强度",50,115,"%d%%");
+    feature("武士道回避",ADEPT_ON);
+    SL(strength,"武士道推近强度",50,115,"%d%%");
     toggle("狩技特写",&cfg.arts);
     igSameLine(0,18); toggle("勇气 Y 回避特写",&cfg.valor);
     SL(valor_push,"勇气回避推近",35,67,"%d%%");
+    igTextUnformatted("特写会给怪物留出空间，主动转镜可提前退出。",0);
     SL(framing,"过肩构图（右侧基准）",50,75,"%d%%");
     SL(angle,"特写斜视角度",0,22,"%d°");
     SL(push,"狩技推近",42,71,"%d%%");
