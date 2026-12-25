@@ -1,0 +1,48 @@
+# Windows PowerShell 5.1 or PowerShell 7. Run from the extracted package.
+param([string]$GameDir)
+$ErrorActionPreference = 'Stop'
+if (-not $GameDir) {
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'mhguxx-relink.exe')) {
+        $GameDir = $PSScriptRoot
+    } else {
+        Add-Type -AssemblyName System.Windows.Forms
+        $picker = New-Object System.Windows.Forms.FolderBrowserDialog
+        $picker.Description = 'Select the folder containing mhguxx-relink.exe'
+        if ($picker.ShowDialog() -ne 'OK') {return}
+        $GameDir = $picker.SelectedPath
+    }
+}
+$GameDir = (Resolve-Path -LiteralPath $GameDir).Path
+$exe = Join-Path $GameDir 'mhguxx-relink.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'mhguxx-relink.exe not found.'}
+if (Get-Process -Name 'mhguxx-relink' -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $exe}) {
+    throw 'Close MHGUXX-Relink and try again.'
+}
+$src = Join-Path $PSScriptRoot 'runtime_mods\better-camera'
+if (-not (Test-Path -LiteralPath (Join-Path $src 'better_camera.dll'))) {throw 'Extract the full zip first.'}
+$runtime = Join-Path $GameDir 'runtime_mods'
+$dest = Join-Path $runtime 'better-camera'
+$list = Join-Path $runtime 'enabled.txt'
+$utf8 = New-Object System.Text.UTF8Encoding($false,$true)
+$before = if (Test-Path -LiteralPath $list) {[IO.File]::ReadAllText($list,$utf8)} else {''}
+$after = $before
+if ($before -cnotmatch '(?m)^[ \t]*better-camera[ \t]*(?:[#;].*)?\r?$') {
+    if ($after.Length -and -not $after.EndsWith([char]10)) { $after += [Environment]::NewLine }
+    $after += 'better-camera' + [Environment]::NewLine
+}
+[IO.Directory]::CreateDirectory($dest) | Out-Null
+if ((Resolve-Path -LiteralPath $src).Path -ne (Resolve-Path -LiteralPath $dest).Path) {
+    foreach ($rel in 'mod.ini','better_camera.dll') {
+        $to = Join-Path $dest $rel
+        Copy-Item -LiteralPath (Join-Path $src $rel) -Destination $to -Force
+    }
+}
+if ($after -ne $before) {
+    $temp = Join-Path $runtime ([IO.Path]::GetRandomFileName())
+    [IO.File]::WriteAllText($temp,$after,$utf8)
+    if (Test-Path -LiteralPath $list) {
+        [IO.File]::Replace($temp,$list,($list+'.'+[DateTime]::UtcNow.Ticks+'.bak'))
+    } else {[IO.File]::Move($temp,$list)}
+}
+Write-Host "Better Camera installed at $dest"
+Write-Host 'F1 > Mods > Better Camera. Disable any old Better Camera NROs before playing.'
