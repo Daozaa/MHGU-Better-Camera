@@ -1,6 +1,6 @@
 # 更好的镜头 · MHGU Better Camera
 
-**Windows MHGUXX-Relink 版** · [下载 v2.0.0-preview.1 预览版](https://github.com/Daozaa/MHGU-Better-Camera/releases/tag/v2.0.0-preview.1) · [安装说明和源码](mhguxx-relink/README.md)
+**MHGUXX-Relink · Windows x64** · [下载 v2.0.0-preview.2](https://github.com/Daozaa/MHGU-Better-Camera/releases/tag/v2.0.0-preview.2) · [安装说明和源码](mhguxx-relink/README.md)
 
 **v1.6.0**　狩技与成功回避会根据怪物位置调整取景，转动镜头可提前淡出。大剑蓄力和挥空使用原版镜头，实际命中沿用通用近战反馈。
 

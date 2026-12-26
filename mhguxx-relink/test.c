@@ -3,6 +3,7 @@
 #undef NDEBUG
 #endif
 #include "motion.h"
+#include "options.h"
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
@@ -334,7 +335,52 @@ static void smart_camera(int fps){
     assert(m.hip_offset.y>102 && m.hip_offset.y<120 && m.hip_offset.x==0);
     printf("%d fps: near/far framing, target loss, turn handoff, relative anchor OK\n",fps);
 }
+static void manual_preview(int fps){
+    Sample a=hunter();
+    Motion m={0};
+    assert(!start_preview(&m,a));
+    frames(&m,a,fps,fps);
+    native_only(&m);
+    assert(start_preview(&m,a) && !m.cool);
+    frames(&m,a,fps/3,fps);
+    Camera c=stock();
+    assert(compose(&c,&m,&defaults) && c.fov>stock().fov);
+    frames(&m,a,fps*2,fps);
+    native_only(&m);
+    assert(!m.preview_idle && start_preview(&m,a));
+    a.group=2;
+    frames(&m,a,1,fps);
+    native_only(&m);
+    assert(!start_preview(&m,a) && !m.preview_idle);
+    a.group=64;
+    assert(!start_preview(&m,a));
+    a.group=1;a.town=true;
+    assert(!start_preview(&m,a));
+    a.town=false;a.group=16;a.weapon=4;a.drawn=true;
+    assert(!start_preview(&m,a));
+    printf("%d fps: idle preview, expiry, interruption and safety checks OK\n",fps);
+}
+static void config_test(void){
+    const char old[]="enabled=off\r\n valor=1\nimpact=false\narts=true\n"
+                     "strength=79.9\nroll=20\nangle=NaN\nwide=25\nkick=12foo\n";
+    Settings s=defaults;
+    assert(parse_settings(&s,old,sizeof old-1));
+    assert(!s.enabled && s.valor && s.arts && !(s.features&HIT_ON) && (s.features&ADEPT_ON));
+    assert(s.strength==80 && s.roll==20 && s.angle==defaults.angle && s.wide==defaults.wide && s.kick==defaults.kick);
+    char buf[512];
+    assert(format_settings(&s,buf,12)<0);
+    assert(!parse_settings(&s,old,4097));
+    Settings styles[]={s,comfort,defaults,cinema};
+    for(int i=0;i<4;i++){
+        Settings copy={0};
+        int n=format_settings(&styles[i],buf,sizeof buf);
+        assert(n>0 && parse_settings(&copy,buf,n)==(1u<<FIELD_COUNT)-1);
+        assert(!memcmp(&copy,&styles[i],sizeof copy));
+        printf("INI round trip OK: %s\n",style_name(&copy));
+    }
+}
 int main(void){
+    config_test();
     Sample a=hunter();
     unsigned n=0;
     for(int w=0;w<15;w++)for(int i=0;i<200;i++){
@@ -350,6 +396,7 @@ int main(void){
     a.action=4;a.town=true;assert(!is_art(a));
     assert(!quest_playable(0) && !quest_playable(5) && !quest_playable(9));
     for(int fps=30;fps<=240;fps*=2){
+        manual_preview(fps);
         movement(fps,0);movement(fps,2);movement(fps,3);
         action(fps);
         specials(fps);

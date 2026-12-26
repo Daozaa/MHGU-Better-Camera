@@ -13,17 +13,19 @@ typedef struct {
 // Returns 0 on success. Unsupported versions / short buffers are left alone.
 typedef int (*RmNativeGuestArenaStatsFn)(RmGuestArenaStats *stats);
 
-// Raw AAPCS32 lanes. The caller handles signature-specific padding, VFP
-// allocation, aggregate returns and guest pointers. All counts are in words.
+// MHRelink/MHGUXX-Relink 4f3d6fa1, runtime/mod_native.h (MulanPSL-2.0).
+// The upstream typed call and the old experimental raw call share a name.
+enum { RM_GUEST_U32 = 1, RM_GUEST_F32 = 2, RM_GUEST_F64 = 3 };
 typedef struct {
-    uint32_t size, version;  // sizeof(RmGuestCallEx), 1
-    uint32_t addr, word_count, vfp_count;
-    uint32_t words[32];      // r0-r3 followed by 0..28 stack words
-    uint32_t vfp[16];        // s0-s15 (d0-d7 as little-endian word pairs)
-    uint32_t out_r[4], out_vfp[16];
-} RmGuestCallEx;
-
-typedef int (*RmNativeGuestCallExFn)(RmGuestCallEx *call);
+    uint32_t kind, reserved;
+    union { uint32_t u32; float f32; double f64; } value;
+} RmGuestArg;
+typedef struct {
+    uint32_t size, version, addr, argc;
+    const RmGuestArg *args;
+    uint32_t r0, reserved;
+} RmGuestCall;
+typedef int (*RmGuestCallExFn)(const RmHostApi *, RmGuestCall *);
 
 // Optional native-to-native interfaces. Game thread only. The provider owns
 // the returned immutable table. Consume immediately, never retain on unload.

@@ -22,7 +22,7 @@ static Settings cfg;
 static bool contact;
 static float preview;
 static U scratch;
-static RmNativeGuestCallExFn call_ex;
+static RmGuestCallExFn call_ex;
 static Cpu *(*current_cpu)(void);
 static void (*guest_dispatch)(Cpu*,U);
 static _Thread_local int querying;
@@ -103,20 +103,22 @@ static void choose_side(const Camera *cam){
 
 static void frame_cb(const RmHostApi *a0,void *u,const char *event,double elapsed){
     (void)a0;(void)u;(void)event;
-    if(!(serial%8))settings(false);
     float dt=(float)elapsed;
+    panel_frame(dt/60.f);
     serial++;
     Sample a;
     if(!ready || !cfg.enabled || !sample(&a)){
         state.valid=false;
-        preview=0;
+        preview=0;legacy_preview=false;
         return;
     }
     if(!state.valid || state.prev.phase!=a.phase || state.prev.actor!=a.actor)
         LOG("local phase=%u town=%u area=%u",a.phase,a.town,a.area);
     if(!state.valid || a.actor!=state.prev.actor || a.area!=state.prev.area ||
-       a.phase!=state.prev.phase || dt>9)
+       a.phase!=state.prev.phase || dt>9){
+        preview=0;legacy_preview=false;
         for(U i=0;i<3;i++)targets[i]=(Target){0};
+    }
     if(contact && (cfg.features&HIT_ON) && cfg.kick) observe(&a,dt/60.f);
     else for(U i=0;i<3;i++)targets[i]=(Target){0};
 
@@ -126,10 +128,9 @@ static void frame_cb(const RmHostApi *a0,void *u,const char *event,double elapse
     if(!tested && a.phase==2 && state.valid && !blocked(a) && ++tested_ticks>=40){tested=1;preview=5;}
 #endif
     if(preview>0){
-        if(!cfg.arts)preview=0;
-        else if(state.valid && !blocked(a)){
+        if(!cfg.arts || a.town)preview=0;
+        else if(start_preview(&state,a)){
             preview=0;
-            begin(&state,a,ART);
             LOG("preview shot requested");
         }else preview-=dt/60.f;
     }
@@ -255,7 +256,10 @@ RM_NATIVE_EXPORT int rmod_init(const RmHostApi *a){
         strcpy(error_text,"Unsupported GU build. Expected GU 1.4.0");return -1;
     }
     HMODULE exe=GetModuleHandleW(NULL);
-    call_ex=(void*)GetProcAddress(exe,"rm_native_guest_call_ex");
+    // Only upstream has the typed pair. Older trial builds exported an
+    // incompatible one-argument function under the same name.
+    call_ex=a->version==17 && GetProcAddress(exe,"rm_native_guest_call_fp_ex")?
+        (void*)GetProcAddress(exe,"rm_native_guest_call_ex"):NULL;
     current_cpu=(void*)GetProcAddress(exe,"kernel_current_cpu");
     guest_dispatch=(void*)GetProcAddress(exe,"guest_call");
     if(!call_ex && (!current_cpu || !guest_dispatch)){
@@ -263,7 +267,8 @@ RM_NATIVE_EXPORT int rmod_init(const RmHostApi *a){
     }
     int id;
     cfg=defaults;
-    if(!settings(true) ||
+    if(rm.setting_action(a,"better-camera.open","mods","更好的镜头 · 打开面板",
+                         "调整镜头风格、狩技与回避特写、构图和命中震动。自动保存。",show_panel,NULL)<0 ||
        rm.event_add(a,"host.frame",0,frame_cb,NULL,&id) ||
        rm.hook_add_addr(a,base+VIEW,RM_HOOK_AROUND,0,render_camera,NULL,0,&id) ||
        rm.hook_add_addr(a,base+LENS,RM_HOOK_AROUND,0,render_camera,(void*)1,0,&id)){
@@ -273,12 +278,19 @@ RM_NATIVE_EXPORT int rmod_init(const RmHostApi *a){
         !rm.hook_add_addr(a,base+CONTACT,RM_HOOK_BEFORE,0,on_contact,NULL,0,&id);
     scratch=rm.guest_alloc(a,call_ex?128:65536+128);
     if(!scratch){strcpy(error_text,"No guest scratch for floor query");return -1;}
+    load_settings();
+    panel_keys_start();
+    if(panel_focus)focus_index=(void*)GetProcAddress(exe,"runtime_mods_ui_panel_focus");
+    else legacy_title=(void*)GetProcAddress(exe,"runtime_mods_ui_panel_title");
     ready=ground_available=true;
-    LOG("Better Camera 2.0.0-preview.1 native v%u ready, ground=%s contact=%u",a->version,call_ex?"guest_call_ex":"private stack",contact);
+    LOG("Better Camera 2.0.0-preview.2 native v%u ready, ground=%s contact=%u panel=%s",a->version,call_ex?"guest_call_ex":"private stack",contact,panel_focus?"focus":"legacy");
     return 0;
 }
 RM_NATIVE_EXPORT void rmod_shutdown(void){
     ready=false;
+    panel_keys_stop();
+    release_padding();
+    if(api)save_settings();
     if(scratch)rm.guest_free(api,scratch);
     scratch=0;api=NULL;
 }

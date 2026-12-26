@@ -41,7 +41,7 @@ typedef struct {
     Framing frame;
     float event_age, intensity, hold, cool, cover, bypass, step;
     unsigned event;
-    bool valid, evade_art;
+    bool valid, evade_art, preview_idle;
     Pulse pulse;
 } Motion;
 static inline float minf(float a,float b){return a<b?a:b;}
@@ -103,7 +103,16 @@ static bool blocked(Sample a){
     return a.town || !quest_playable(a.phase) || a.group==2 || a.group==64 ||
            a.group==0x800 || (a.group==1 && !valor_evade(a) && !adept_evade(a));
 }
+// A manually requested test shot may run during sheathed idle. Never
+// reclassify a walk, hit reaction, menu transition or ranged aim as an art.
+static bool idle_for_preview(Sample a){
+    return !a.town && quest_playable(a.phase) && !a.drawn && a.group==1 && a.action==0;
+}
+static bool shot_blocked(const Motion *m,Sample a){
+    return blocked(a) && !(m->event==ART && m->preview_idle && idle_for_preview(a));
+}
 static void cancel_shot(Motion *m){
+    m->preview_idle=false;
     m->event=NONE;
     m->intensity=m->event_age=m->hold=m->cover=m->bypass=0;
 }
@@ -116,6 +125,14 @@ static void begin(Motion *m,Sample a,unsigned event){
     m->evade_art=a.group==0x4000 && (a.action==1 || a.action==2);
     m->hold=event==ART?.55f:event==VALOR?.30f:.21f;
     if(event==ART) m->cool=.85f;
+}
+static bool start_preview(Motion *m,Sample a){
+    if(!m->valid || (blocked(a) && !idle_for_preview(a)) || (a.drawn && ranged(a)))return false;
+    float previous_cool=m->cool;
+    begin(m,a,ART);
+    m->preview_idle=idle_for_preview(a);
+    m->cool=previous_cool;
+    return true;
 }
 static bool pulse_on(const Motion *m,const Settings *cfg){
     return m->pulse.age<m->pulse.duration && cfg->kick && (cfg->features&HIT_ON);
@@ -144,12 +161,13 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
     }
     m->step=dt>0?dt:0;
     if(!(dt>0)){
-        if(blocked(a)){cancel_shot(m);m->pulse=(Pulse){0};}
+        if(shot_blocked(m,a)){cancel_shot(m);m->pulse=(Pulse){0};}
         return;
     }
     m->prev=a;
     m->cool=maxf(0,m->cool-dt);
-    if(blocked(a)){
+    if(m->preview_idle && !idle_for_preview(a))cancel_shot(m);
+    if(shot_blocked(m,a)){
         cancel_shot(m);m->pulse=(Pulse){0};
         if(a.group==64) m->cool=0;
         return;
@@ -181,7 +199,7 @@ static void update(Motion *m,Sample a,const Settings *cfg,float dt){
     if(t>=m->hold+fade) cancel_shot(m);
 }
 static bool camera_active(const Motion *m,const Settings *cfg){
-    return m->valid && cfg->enabled && !blocked(m->prev) &&
+    return m->valid && cfg->enabled && !shot_blocked(m,m->prev) &&
            ((permitted(cfg,m->event) && m->intensity>0) || pulse_on(m,cfg));
 }
 static Vec horizontal_unit(Vec a){

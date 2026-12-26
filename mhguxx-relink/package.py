@@ -8,7 +8,7 @@ p.add_argument("--build",type=Path,default=src/"out")
 p.add_argument("--dist",type=Path,default=src/"dist")
 args=p.parse_args()
 args.dist.mkdir(parents=True,exist_ok=True)
-release="MHGUXX_Better_Camera_v2.0.0-preview.1_Relink_Win64"
+release="MHGUXX_Better_Camera_v2.0.0-preview.2_Relink_Win64"
 plugin=Path("runtime_mods/better-camera")
 common=['README.md','LICENSE','Install.ps1','Install.cmd']
 dll=args.build/plugin/'better_camera.dll'
